@@ -46,77 +46,66 @@ class Player {
         this.moveSpeed = 2.0;
         this.rotationSpeed = 2 * (Math.PI / 180);
     }
-
     update() {
-        // console.log(this.turnDirection);
-    }
+        this.rotationAngle += this.turnDirection * this.rotationSpeed;
 
+        var moveStep = this.walkDirection * this.moveSpeed;
+
+        this.x = this.x + Math.cos(this.rotationAngle) * moveStep;
+        this.y = this.y + Math.sin(this.rotationAngle) * moveStep;
+    }
     render() {
-        nostroke()
+        noStroke();
         fill("red");
-        circle(this.x, this.y, this.radius)
-        stroke("red")
+        circle(this.x, this.y, this.radius);
+        stroke("red");
+        line(
+            this.x,
+            this.y,
+            this.x + Math.cos(this.rotationAngle) * 30,
+            this.y + Math.sin(this.rotationAngle) * 30
+        );
     }
 }
 
-const grid = new Map();
-const player = new Player()
+var grid = new Map();
+var player = new Player();
 
 function keyPressed() {
-    switch (keyCode) {
-        case UP_ARROW: {
-            player.walkDirection = 1;
-            break;
-        }
-        case DOWN_ARROW: {
-            player.walkDirection = -1;
-            break;
-        }
-        case LEFT_ARROW: {
-            player.turnDirection = -1;
-            break;
-        }
-        case RIGHT_ARROW: {
-            player.turnDirection = 1;
-            break;
-        }
+    if (keyCode == UP_ARROW) {
+        player.walkDirection = +1;
+    } else if (keyCode == DOWN_ARROW) {
+        player.walkDirection = -1;
+    } else if (keyCode == RIGHT_ARROW) {
+        player.turnDirection = +1;
+    } else if (keyCode == LEFT_ARROW) {
+        player.turnDirection = -1;
     }
 }
 
 function keyReleased() {
-    switch (keyCode) {
-        case UP_ARROW: {
-            player.walkDirection = 0;
-            break;
-        }
-        case DOWN_ARROW: {
-            player.walkDirection = 0;
-            break;
-        }
-        case LEFT_ARROW: {
-            player.turnDirection = 0;
-            break;
-        }
-        case RIGHT_ARROW: {
-            player.turnDirection = 0;
-            break;
-        }
+    if (keyCode == UP_ARROW) {
+        player.walkDirection = 0;
+    } else if (keyCode == DOWN_ARROW) {
+        player.walkDirection = 0;
+    } else if (keyCode == RIGHT_ARROW) {
+        player.turnDirection = 0;
+    } else if (keyCode == LEFT_ARROW) {
+        player.turnDirection = 0;
     }
-} 
+}
 
 function setup() {
     createCanvas(WINDOW_WIDTH, WINDOW_HEIGHT);
-
 }
 
 function update() {
-    player.update()
-    // TODO: update all game objects before we render the next frame
+    player.update();
 }
 
 function draw() {
     update();
 
     grid.render();
-    player.render()
+    player.render();
 }
