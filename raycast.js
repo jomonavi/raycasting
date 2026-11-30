@@ -107,8 +107,8 @@ class Ray {
         // HORIZONTAL RAY-GRID INTERSECTION CODE
         ///////////////////////////////////////////
         var foundHorzWallHit = false;
-        var wallHitX = 0;
-        var wallHitY = 0;
+        var horzWallHitX = 0;
+        var horzWallHitY = 0;
 
         // Find the y-coordinate of the closest horizontal grid intersenction
         yintercept = Math.floor(player.y / TILE_SIZE) * TILE_SIZE;
@@ -121,8 +121,8 @@ class Ray {
         ystep = TILE_SIZE;
         ystep *= this.isRayFacingUp ? -1 : 1;
 
-        xstep = Math.abs(TILE_SIZE / Math.tan(this.rayAngle));
-        xstep *= (this.isRayFacingLeft && xstep > 0) ? -1 : 1;
+        xstep = Math.abs(TILE_SIZE / Math.tan(this.rayAngle)); // abs so as not to have to check left and right
+        xstep *= this.isRayFacingLeft ? -1 : 1;
 
         var nextHorzTouchX = xintercept;
         var nextHorzTouchY = yintercept;
@@ -134,17 +134,78 @@ class Ray {
         while (nextHorzTouchX >= 0 && nextHorzTouchX <= WINDOW_WIDTH && nextHorzTouchY >= 0 && nextHorzTouchY <= WINDOW_HEIGHT) {
             if (grid.hasWallAt(nextHorzTouchX, nextHorzTouchY)) {
                 foundHorzWallHit = true;
-                wallHitX = nextHorzTouchX;
-                wallHitY = nextHorzTouchY;
+                horzWallHitX = nextHorzTouchX;
+                horzWallHitY = nextHorzTouchY;
                 
                 stroke("red");
-                line(player.x, player.y, wallHitX, wallHitY);
+                line(player.x, player.y, horzWallHitX, horzWallHitY);
+                stroke("green");
+                circle(horzWallHitX, horzWallHitY, 1)
                 
                 break;
             } else {
                 nextHorzTouchX += xstep;
                 nextHorzTouchY += ystep;
             }
+        }
+
+        let foundVertWallHit = false;
+        let vertWallHitX = 0;
+        let vertWallHitY = 0;
+
+        // find the x-coordinate of the closest verticla grid intersection
+        xintercept = Math.floor(player.x / TILE_SIZE) * TILE_SIZE;
+        xintercept += this.isRayFacingRight ? TILE_SIZE : 0;
+
+        // find teh y-coordinate of the closest vertical grid intersection
+        yintercept = player.y + ((xintercept - player.x) * Math.tan(this.rayAngle));
+
+        // calculate the increment xstep and ystep
+        xstep = TILE_SIZE;
+        xstep *= this.isRayFacingRight ? 1 : -1;
+        ystep = Math.abs(TILE_SIZE / Math.tan(this.rayAngle)); // abs again so as no to check up and down
+        ystep *= this.isRayFacingUp ? -1 : 1;
+
+        let nextVertTouchX = xintercept;
+        let nextVertTouchY = yintercept;
+
+        // Step forward until the ray leaves the map or hits a wall
+        while (nextVertTouchX >= 0 && nextVertTouchX <= WINDOW_WIDTH && nextVertTouchY >= 0 && nextVertTouchY <= WINDOW_HEIGHT) {
+            // Nudge 1 pixel left if facing left so we check the cell the ray is entering
+            let xToCheck = nextVertTouchX - (this.isRayFacingLeft ? 1 : 0);
+            let yToCheck = nextVertTouchY;
+
+            if (grid.hasWallAt(xToCheck, yToCheck)) {
+                foundVertWallHit = true;
+                vertWallHitX = nextVertTouchX;
+                vertWallHitY = nextVertTouchY;
+                break;
+            } else {
+                nextVertTouchX += xstep;
+                nextVertTouchY += ystep;
+            }
+        }
+
+        // Calculate distances (use MAX_VALUE if no wall was hit in that pass)
+        let horzHitDistance = foundHorzWallHit
+            ? Math.hypot(horzWallHitX - player.x, horzWallHitY - player.y)
+            : Number.MAX_VALUE;
+
+        let vertHitDistance = foundVertWallHit
+            ? Math.hypot(vertWallHitX - player.x, vertWallHitY - player.y)
+            : Number.MAX_VALUE;
+
+        // Keep the closest wall hit
+        if (vertHitDistance < horzHitDistance) {
+            this.wallHitX = vertWallHitX;
+            this.wallHitY = vertWallHitY;
+            this.distance = vertHitDistance;
+            this.wasHitVertical = true;
+        } else {
+            this.wallHitX = horzWallHitX;
+            this.wallHitY = horzWallHitY;
+            this.distance = horzHitDistance;
+            this.wasHitVertical = false;
         }
     }
     render() {
@@ -169,7 +230,7 @@ function normalizeAngle(angle) {
     }
     return angle;
 }
-
+ 
 function keyPressed() {
     if (keyCode == UP_ARROW) {
         player.walkDirection = +1;
@@ -203,8 +264,8 @@ function castAllRays() {
     rays = [];
 
     // loop all columns casting the rays
-    // for (var i = 0; i < NUM_RAYS; i++) {
-    for (var i = 0; i < 1; i++) {
+    for (var i = 0; i < NUM_RAYS; i++) {
+    // for (var i = 0; i < 1; i++) {
         var ray = new Ray(rayAngle);
         ray.cast(columnId);
         rays.push(ray);
