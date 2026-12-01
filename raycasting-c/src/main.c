@@ -5,6 +5,9 @@
 SDL_Window* window = NULL;
 SDL_Renderer* renderer = NULL;
 int isGameRunning = FALSE;
+int ticksLastFrame = 0;
+
+int playerX, playerY;
 
 int initializeWindow() {
     if (SDL_Init(SDL_INIT_EVERYTHING) != FALSE) {
@@ -45,6 +48,8 @@ void destroyWindow() {
 
 void setup() {
     // TODO: initialize game objects and variables
+    playerX = 0;
+    playerY = 0;
 }
 
 void processInput() {
@@ -67,11 +72,33 @@ void processInput() {
     }
 }
 
+void update() {
+    // compute how long we have until we reach the target frame time in milliseconds
+    int timeToWait = FRAME_TIME_LENGTH - (SDL_GetTicks() - ticksLastFrame);
+    
+    // only delay execution if we're running too fast
+    if (timeToWait > 0 && timeToWait <= FRAME_TIME_LENGTH) {
+        SDL_Delay(timeToWait);   
+    }
+
+    // compute the deltaTime to be used as an update factor when changing game objects
+    float deltaTime = (SDL_GetTicks() - ticksLastFrame ) / 1000.0f;
+
+    // store the milliseconds of the current frame to be used in the future
+    ticksLastFrame = SDL_GetTicks();
+
+    playerX += 50 * deltaTime;
+    playerY += 50 * deltaTime;
+}
+
 void render() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
 
     // TODO: render all game objects
+    SDL_SetRenderDrawColor(renderer, 255, 255, 0, 255);
+    SDL_Rect rect = {playerX, playerY, 20, 20};
+    SDL_RenderFillRect(renderer, &rect);
 
     SDL_RenderPresent(renderer);
 }
@@ -82,7 +109,7 @@ int main() {
 
     while (isGameRunning) {
         processInput();
-        // update();
+        update();
         render();
     }
 
