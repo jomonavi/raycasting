@@ -1,9 +1,10 @@
 #include <stdio.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <limits.h>
 #include <SDL.h>
 #include "constants.h"
-#include "textures.h"
+#include "texture.h"
 
 const int map[MAP_NUM_ROWS][MAP_NUM_COLS] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ,1, 1, 1, 1, 1, 1, 1},
@@ -39,26 +40,25 @@ struct Ray {
     float wallHitY;
     float distance;
     int wasHitVertical;
-    int isRayFacingUp;
-    int isRayFacingDown;
-    int isRayFacingLeft;
-    int isRayFacingRight;
+    bool isRayFacingUp;
+    bool isRayFacingDown;
+    bool isRayFacingLeft;
+    bool isRayFacingRight;
     int wallHitContent;
 } rays[NUM_RAYS];
 
 SDL_Window* window = NULL;
 SDL_Renderer* renderer = NULL;
-int isGameRunning = FALSE;
+bool isGameRunning = false;
 int ticksLastFrame;
 
 uint32_t* colorBuffer = NULL;
 SDL_Texture* colorBufferTexture;
-uint32_t* textures[NUM_TEXTURES];
 
-int initializeWindow() {
+bool initializeWindow() {
     if (SDL_Init(SDL_INIT_EVERYTHING) != 0) {
         fprintf(stderr, "Error initializing SDL.\n");
-        return FALSE;
+        return false;
     }
     window = SDL_CreateWindow(
         NULL,
@@ -70,19 +70,20 @@ int initializeWindow() {
     );
     if (!window) {
         fprintf(stderr, "Error creating SDL window.\n");
-        return FALSE;
+        return false;
     }
     renderer = SDL_CreateRenderer(window, -1, 0);
     if (!renderer) {
         fprintf(stderr, "Error creating SDL renderer.\n");
-        return FALSE;
+        return false;
     }
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
-    return TRUE;
+    return true;
 }
 
 void destroyWindow() {
+    freeWallTextures();
     free(colorBuffer);
     SDL_DestroyTexture(colorBufferTexture);
     SDL_DestroyRenderer(renderer);
@@ -113,20 +114,13 @@ void setup() {
         WINDOW_HEIGHT
     );
 
-    // load some textures from the textures.h
-    textures[0] = (uint32_t*) REDBRICK_TEXTURE;
-    textures[1] = (uint32_t*) PURPLESTONE_TEXTURE;
-    textures[2] = (uint32_t*) MOSSYSTONE_TEXTURE;
-    textures[3] = (uint32_t*) GRAYSTONE_TEXTURE;
-    textures[4] = (uint32_t*) COLORSTONE_TEXTURE;
-    textures[5] = (uint32_t*) BLUESTONE_TEXTURE;
-    textures[6] = (uint32_t*) WOOD_TEXTURE;
-    textures[7] = (uint32_t*) EAGLE_TEXTURE;
+    // Asks uPNG library to dcode all PNG files and loads the wallTextures array
+    loadWallTextures();
 }
 
-int mapHasWallAt(float x, float y) {
+bool mapHasWallAt(float x, float y) {
     if (x < 0 || x > WINDOW_WIDTH || y < 0 || y > WINDOW_HEIGHT) {
-        return TRUE;
+        return true;
     }
     int mapGridIndexX = floor(x / TILE_SIZE);
     int mapGridIndexY = floor(y / TILE_SIZE);
@@ -192,7 +186,7 @@ void castRay(float rayAngle, int stripId) {
     ///////////////////////////////////////////
     // HORIZONTAL RAY-GRID INTERSECTION CODE
     ///////////////////////////////////////////
-    int foundHorzWallHit = FALSE;
+    bool foundHorzWallHit = false;
     float horzWallHitX = 0;
     float horzWallHitY = 0;
     int horzWallContent = 0;
@@ -225,7 +219,7 @@ void castRay(float rayAngle, int stripId) {
             horzWallHitX = nextHorzTouchX;
             horzWallHitY = nextHorzTouchY;
             horzWallContent = map[(int)floor(yToCheck / TILE_SIZE)][(int)floor(xToCheck / TILE_SIZE)];
-            foundHorzWallHit = TRUE;
+            foundHorzWallHit = true;
             break;
         } else {
             nextHorzTouchX += xstep;
@@ -236,7 +230,7 @@ void castRay(float rayAngle, int stripId) {
     ///////////////////////////////////////////
     // VERTICAL RAY-GRID INTERSECTION CODE
     ///////////////////////////////////////////
-    int foundVertWallHit = FALSE;
+    bool foundVertWallHit = false;
     float vertWallHitX = 0;
     float vertWallHitY = 0;
     int vertWallContent = 0;
@@ -269,7 +263,7 @@ void castRay(float rayAngle, int stripId) {
             vertWallHitX = nextVertTouchX;
             vertWallHitY = nextVertTouchY;
             vertWallContent = map[(int)floor(yToCheck / TILE_SIZE)][(int)floor(xToCheck / TILE_SIZE)];
-            foundVertWallHit = TRUE;
+            foundVertWallHit = true;
             break;
         } else {
             nextVertTouchX += xstep;
@@ -290,13 +284,13 @@ void castRay(float rayAngle, int stripId) {
         rays[stripId].wallHitX = vertWallHitX;
         rays[stripId].wallHitY = vertWallHitY;
         rays[stripId].wallHitContent = vertWallContent;
-        rays[stripId].wasHitVertical = TRUE;
+        rays[stripId].wasHitVertical = true;
     } else {
         rays[stripId].distance = horzHitDistance;
         rays[stripId].wallHitX = horzWallHitX;
         rays[stripId].wallHitY = horzWallHitY;
         rays[stripId].wallHitContent = horzWallContent;
-        rays[stripId].wasHitVertical = FALSE;
+        rays[stripId].wasHitVertical = false;
     }
     rays[stripId].rayAngle = rayAngle;
     rays[stripId].isRayFacingDown = isRayFacingDown;
@@ -306,11 +300,10 @@ void castRay(float rayAngle, int stripId) {
 }
 
 void castAllRays() {
-    float rayAngle = player.rotationAngle - (FOV_ANGLE / 2);
-
-    for (int stripId = 0; stripId < NUM_RAYS; stripId++) {
-        castRay(rayAngle, stripId);
-        rayAngle += FOV_ANGLE / NUM_RAYS;
+    for (int col = 0; col < NUM_RAYS; col++) {
+        float rayAngle = player.rotationAngle + atan((col - (NUM_RAYS / 2)) / DIST_PROJ_PLANE);
+        
+        castRay(rayAngle, col);
     }
 }
 
@@ -351,12 +344,12 @@ void processInput() {
     SDL_PollEvent(&event);
     switch (event.type) {
         case SDL_QUIT: {
-            isGameRunning = FALSE;
+            isGameRunning = false;
             break;
         }
         case SDL_KEYDOWN: {
             if (event.key.keysym.sym == SDLK_ESCAPE)
-                isGameRunning = FALSE;
+                isGameRunning = false;
             if (event.key.keysym.sym == SDLK_UP)
                 player.walkDirection = +1;
             if (event.key.keysym.sym == SDLK_DOWN)
@@ -395,9 +388,8 @@ void update() {
 
 void generate3DProjection() {
     for (int i = 0; i < NUM_RAYS; i++) {
-        float perpDistance = rays[i].distance * cos(rays[i].rayAngle - player.rotationAngle);
-        float distanceProjPlane = (WINDOW_WIDTH / 2) / tan(FOV_ANGLE / 2);
-        float projectedWallHeight = (TILE_SIZE / perpDistance) * distanceProjPlane;
+        float perpDistance = rays[i].distance * cosf(normalizeAngle(rays[i].rayAngle - player.rotationAngle));
+        float projectedWallHeight = (TILE_SIZE / perpDistance) * DIST_PROJ_PLANE;
 
         int wallStripHeight = (int)projectedWallHeight;
 
@@ -426,7 +418,7 @@ void generate3DProjection() {
             int textureOffsetY = distanceFromTop * ((float)TEXTURE_HEIGHT / wallStripHeight);
 
             // set the color of the wall based on the color from the texture
-            uint32_t texelColor = textures[texNum][(TEXTURE_WIDTH * textureOffsetY) + textureOffsetX];
+            uint32_t texelColor = wallTextures[texNum].texture_buffer[(TEXTURE_WIDTH * textureOffsetY) + textureOffsetX];
             colorBuffer[(WINDOW_WIDTH * y) + i] = texelColor;
         }
 

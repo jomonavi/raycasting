@@ -1,5 +1,5 @@
 build:
-	gcc -Wall -std=c99 ./src/*.c $(shell sdl2-config --cflags --libs) -o raycast;
+	gcc -Wall -std=c99 ./src-1/*.c $(shell sdl2-config --cflags --libs) -o raycast;
 
 run:
 	./raycast;
