@@ -214,3 +214,6 @@ dkms.conf
 *.dwo
 
 .DS_Store
+
+# Raycasting C build output
+raycasting-c/raycast
