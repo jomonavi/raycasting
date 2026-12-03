@@ -7,13 +7,14 @@
 #include "player.h"
 #include "ray.h"
 #include "wall.h"
+#include "sprite.h"
 #include "texture.h"
 
 bool isGameRunning = false;
-int ticksLastFrame;
+int ticksLastFrame = 0;
 
 void setup(void) {
-    loadWallTextures();
+    loadTextures();
 }
 
 void processInput(void) {
@@ -52,12 +53,7 @@ void processInput(void) {
 }
 
 void update(void) {
-    int timeToWait = FRAME_TIME_LENGTH - (SDL_GetTicks() - ticksLastFrame);
-    if (timeToWait > 0 && timeToWait <= FRAME_TIME_LENGTH) {
-        SDL_Delay(timeToWait);
-    }
     float deltaTime = (SDL_GetTicks() - ticksLastFrame) / 1000.0f;
-
     ticksLastFrame = SDL_GetTicks();
 
     movePlayer(deltaTime);
@@ -67,17 +63,21 @@ void update(void) {
 void render(void) {
     clearColorBuffer(0xFF000000);
     
+    // Render the walls and sprites
     renderWallProjection();
+    renderSpriteProjection();
 
-    renderMap();
-    renderRays();
-    renderPlayer();
+    // Render the minimap objects
+    renderMapGrid();
+    renderMapRays();
+    renderMapSprites();
+    renderMapPlayer();
     
     renderColorBuffer();
 }
 
 void releaseResources(void) {
-    freeWallTextures();
+    freeTextures();
     destroyWindow();
 }
 

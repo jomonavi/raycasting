@@ -18,14 +18,12 @@ typedef struct {
 
 extern ray_t rays[NUM_RAYS];
 
-void normalizeAngle(float* angle);
-float distanceBetweenPoints(float x1, float y1, float x2, float y2);
 bool isRayFacingUp(float angle);
 bool isRayFacingDown(float angle);
 bool isRayFacingLeft(float angle);
 bool isRayFacingRight(float angle);
 void castAllRays(void);
 void castRay(float rayAngle, int stripId);
-void renderRays(void);
+void renderMapRays(void);
 
 #endif
