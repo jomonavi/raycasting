@@ -1,13 +1,16 @@
 #include "sprite.h"
 #include "utils.h"
+#include "ray.h"
 
-#define NUM_SPRITES 4
+#define NUM_SPRITES 6
 
 static sprite_t sprites[NUM_SPRITES] = {
     { .x = 640, .y = 630, .texture =  9 }, // barrel 
     { .x = 660, .y = 690, .texture =  9 }, // barrel 
     { .x = 250, .y = 600, .texture = 11 }, // table 
-    { .x = 300, .y = 400, .texture = 12 }, // guard 
+    { .x = 250, .y = 600, .texture = 10 }, // light
+    { .x = 300, .y = 400, .texture = 12 }, // guard
+    { .x =  90, .y = 100, .texture = 13 }, // armor 
 };
 
 void renderMapSprites(void) {
@@ -65,8 +68,11 @@ void renderSpriteProjection(void) {
     for (int i = 0; i < numVisibleSprites; i++) {
         sprite_t sprite = visibleSprites[i];
 
+        // Calculate the perpendicular distance to avoid the fish-eye distortion
+        float perpDistance = sprite.distance * cos(sprite.angle);
+
         // Calculate the sprite projected height and width (the same, as sprites are squared)
-        float spriteHeight = (TILE_SIZE / sprite.distance) * DIST_PROJ_PLANE;
+        float spriteHeight = (TILE_SIZE / perpDistance) * DIST_PROJ_PLANE;
         float spriteWidth = spriteHeight;
 
         // Sprite top Y
@@ -105,7 +111,7 @@ void renderSpriteProjection(void) {
                     color_t* spriteTextureBuffer = (color_t*) upng_get_buffer(textures[sprite.texture]);
                     color_t texelColor = spriteTextureBuffer[(textureWidth * textureOffsetY) + textureOffsetX];
                 
-                    if (texelColor != 0xFFFF00FF) {
+                    if ((sprite.distance < rays[x].distance) && texelColor != 0xFFFF00FF) {
                         drawPixel(x, y, texelColor);
                     }
                 }

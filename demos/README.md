@@ -1,16 +1,18 @@
 # Demos
 
-  Seven demos, one raycasting technique each, following the tutorial series at [permadi.com](https://permadi.com/1996/05/ray-casting-tutorial-table-of-contents/) and its demos in [permadi-com/ray-cast](https://github.com/permadi-com/ray-cast).
+  Nine demos, one raycasting technique each, built around the progression at [permadi.com](https://permadi.com/1996/05/ray-casting-tutorial-table-of-contents/) ([permadi-com/ray-cast](https://github.com/permadi-com/ray-cast)) and extended with techniques from [Lode's tutorial](https://lodev.org/cgtutor/raycasting.html) and [wernsey/lodev-enhance](https://github.com/wernsey/lodev-enhance).
 
   | Demo | Technique |
   | --- | --- |
   | `1-basic` | Wall finding, fisheye correction, flat wall shading, static floor and sky, movement |
-  | `2-textures` | Wall texture mapping |
-  | `3-texture-scaling-collision` | Texture scaling, cheap shading, collision detection |
-  | `4-floor-casting` | Textured floor casting |
-  | `5-panoramic-background` | Panoramic background, shading tricks |
-  | `6-ceiling-casting` | Ceiling casting |
-  | `7-vertical-motion` | Looking up and down, crouching and flying |
+  | `2-textures` | Wall texture mapping, y-side darkening |
+  | `3-texture-scaling-collision` | Texture scaling, cheap shading, fog, circle collision |
+  | `4-floor-casting` | Textured floor casting by horizontal scanline |
+  | `5-panoramic-background` | Skybox from screen-edge rays, angle-indexed comparison |
+  | `6-ceiling-casting` | Textured ceiling casting |
+  | `7-vertical-motion` | Pitch, jump, crouch, fly |
+  | `8-walls` | Doors, push walls, diagonal walls, glass |
+  | `9-sprites` | Sprites, 1D Z-buffer, inverse camera matrix projection |
 
   ## Building
 

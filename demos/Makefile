@@ -1,4 +1,4 @@
-DEMOS = 1-basic 2-textures 3-texture-scaling-collision 4-floor-casting 5-panoramic-background 6-ceiling-casting 7-vertical-motion
+DEMOS = 1-basic 2-textures 3-texture-scaling-collision 4-floor-casting 5-panoramic-background 6-ceiling-casting 7-vertical-motion 8-walls 9-sprites
 ENGINE = $(wildcard ../engine/*.c)
 
 .PHONY: all clean $(DEMOS)
