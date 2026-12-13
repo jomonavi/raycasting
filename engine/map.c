@@ -10,11 +10,7 @@ int map_get(const Map *map, int x, int y) {
 }
 
 bool map_is_wall(const Map *map, float x, float y) {
-    if (!map_is_inbounds(map, (int)x, (int)y)) {
-        return true;
-    }
-
-    return map_get(map, (int)x, (int)y) != 0;
+    return map_get(map, (int)floorf(x), (int)floorf(y)) != 0;
 }
 
 bool map_is_inbounds(const Map *map, int x, int y) {

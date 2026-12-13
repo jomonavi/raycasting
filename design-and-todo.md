@@ -7,6 +7,7 @@
 - The game (`1897/`) grows the engine toward Emre Aki's raycast.js feature set.
 - Best-practice raycasting. Where a reference is better or faster, take the idea, not the code.
 - We write our own code. Pseudocode and short snippets only, unless it's a C syntax question.
+- This document is the whole spec. Anything needed to implement the engine is written here, with the reason behind it. Nothing is left as an unstated detail.
 
 ## The Four Architectures
 
@@ -170,7 +171,7 @@ plane = (plane.x * c - plane.y * s, plane.x * s + plane.y * c)
 ```
 engine/
   vec2.h        Vec2 type and ops (add, scale, dot, rotate) -- Phase 2
-  map.h/.c      Map struct, query cell at (x, y), wall test
+  map.h/.c      Map struct, cell query with bounds check, wall test at a world position
   camera.h/.c   Camera struct, set FOV, rotate, move with collision
   raycast.h/.c  cast_ray_angle() (Phase 1), cast_ray_dda() and cast_ray_vec() (Phase 2)
   texture.h/.c  Texture struct (w, h, pixels), column-major, load from PNG (reuse upng) -- Phase 2
@@ -182,15 +183,26 @@ All coordinates and distances are in normalized map units (`1.0` = one grid cell
 ### `engine/map.h`
 
 ```c
+#define MAP_OUT_OF_BOUNDS (-1)   // map_get() returns this for any cell outside the map
+
 typedef struct {
     int width;
     int height;
     const int *cells;   // flat row-major: cells[y * width + x], 0 = empty, >0 = wall id
 } Map;
 
-int  map_get(const Map *map, int x, int y);
-bool map_is_wall(const Map *map, float x, float y);
+int  map_get(const Map *map, int x, int y);            // cell value, by cell index
+bool map_is_wall(const Map *map, float x, float y);    // is this world position inside a wall?
+bool map_is_inbounds(const Map *map, int x, int y);    // is this cell index inside the map?
 ```
+
+Rules:
+
+- **Cell values:** `0` is empty, `>0` is a wall id, and `MAP_OUT_OF_BOUNDS` is any cell outside the map.
+- **Outside the map is solid.** A ray can then step until it finds a non-zero cell, with no separate test for leaving the map, and the player can't walk off the edge.
+- **There are two kinds of input.** The raycaster steps cell by cell, so it asks by cell index (`int`). Movement checks where the player stands, so it asks by world position (`float`), such as `(3.5, 7.2)`.
+- **A world position belongs to the cell you get by rounding down.** `(3.5, 7.2)` is in cell `(3, 7)`. Rounding down also sends a position just outside the west or north edge, such as `x = -0.5`, to cell `-1`, where it reads as out of bounds.
+- **The engine doesn't own the grid.** Each demo declares its grid as a `static const int` array and points `cells` at it.
 
 ### `engine/camera.h`
 
@@ -213,7 +225,7 @@ typedef struct {
     int   map_x;        // grid cell X that was hit
     int   map_y;        // grid cell Y that was hit
     int   side;         // 0 = vertical grid line (X-side), 1 = horizontal grid line (Y-side)
-    int   wall_id;      // map cell value (> 0)
+    int   wall_id;      // map cell value (> 0 for a wall, or MAP_OUT_OF_BOUNDS if the ray left the map)
     float wall_x;       // fractional hit offset along the wall in [0.0, 1.0)
 } Hit;
 
@@ -272,36 +284,81 @@ Each demo is a folder under `demos/` with its own `main.c` (SDL loop, input) tha
 2. **Texture loader.** Reuse `upng` from `raycasting-c/src/`.
 3. **Default wall-finding method.** Keep both. The demo picks one. Choose the default after a benchmark.
 4. **Emre's `refactor/`.** Not finished, so we use its ideas, not its code. Revisit later.
+5. **Collision in demo 3.** When the player has a size and touches a wall, does the move stop there, slide along the wall (Emre), or get checked along its whole path first (Lode)?
+6. **How the vector camera stores its vectors.** Recompute `dir` and `plane` from the angle on each turn, or rotate both with a matrix on each turn (Lode)? The TODO under Phase 2 describes both.
 
 ## TODO
 
+Each item says what to build, what the work involves, and why it's done that way. An item is done when the demo shows what its **Done when** line describes.
+
 ### Engine: Phase 1, Angle Camera
-- [ ] `map`: load grid, query cell, bounds check
-- [ ] `camera`: angle, FOV, rotate, move with collision
-- [ ] `raycast`: angle-based `cast_ray()` (grid intersections), return `Hit`
-- [ ] `frame`: framebuffer, draw stripe, clear
-- [ ] Demo 1 running on the angle camera
+
+- [x] **Map** (`map.h`, `map.c`): holds the grid and answers two questions: what is in this cell, and is this position inside a wall. The rules are in the `engine/map.h` section above.
+  - **"Load grid" means setting up a `Map`.** Nothing is read from a file in Phase 1. The demo declares its grid as a `static const int` array, written in source as rows of values so it reads like a 2D grid. It then fills a `Map` with the width, the height, and a pointer to that array.
+  - **Why a flat array:** C can't put a 2D array of varying width in a struct, or pass one to a function, without a fixed column count. A pointer and a width work for any map size, and the `y * width + x` arithmetic appears only in `map_get`.
+  - **Why there are three functions:** `map_is_inbounds` and `map_get` work in cell indices. `map_is_wall` takes a world position, so movement code never has to convert one.
+
+- [ ] **Camera, angle version** (`camera.h`, `camera.c`)
+  - **What:** a `Camera` with a position, a heading, and a field of view, plus `camera_rotate` and `camera_move`.
+  - **Work:** `camera_rotate` adds to the angle. `camera_move` takes a forward step and a sideways step and works out the position they lead to. Forward runs along `(cos angle, sin angle)`, and sideways runs along the same line turned a quarter turn. The camera moves only if `map_is_wall` says the new position is not inside a wall.
+  - **Why the demo passes step lengths:** the engine shouldn't know about keyboards or frame time. The demo turns key presses and elapsed time into a distance, and the engine only moves.
+  - **Done when:** in demo 1, turning changes the view, and walking into a wall stops the player.
+
+- [ ] **Raycast, angle version** (`raycast.h`, `raycast.c`)
+  - **What:** `cast_ray_angle`, which takes a screen column and returns the wall that the column's ray hits, as a `Hit`.
+  - **Work:**
+    1. Find the ray's angle. The screen sits at a distance of `(screen_width / 2) / tan(fov / 2)`, so the ray for column `col` points at `angle + atan2(col - screen_width / 2, that distance)`.
+    2. Find the nearest wall along the ray with two searches. One follows the vertical grid lines and the other follows the horizontal grid lines. Each search steps from line to line until `map_get` returns a non-zero cell. The nearer of the two hits wins.
+    3. Convert to the distance the renderer needs: the straight-line distance to the hit, times `cos(ray angle - camera angle)`.
+  - **Why the `cos`:** the screen is flat, so a wall's height on screen depends on how far ahead the wall is, not on how long the slanted ray is. Without this factor, flat walls look curved (fisheye).
+  - **Why two searches:** a ray crosses both kinds of grid line, and the nearest wall can be behind either kind.
+  - **Watch for:** a ray that runs parallel to a grid line never crosses it. Skip that search, because stepping by zero or by an endless distance never finds a wall.
+  - **What the `Hit` carries:** the corrected distance, which side of the wall was hit, the cell, the wall id, and how far along the wall the hit is. Demo 1 uses the distance, the side, and the wall id. Demo 2 uses the position along the wall, and demo 8 uses the cell.
+  - **Why this method comes first:** it is the method `raycasting-c` uses, so demo 1 can be compared against it. DDA arrives in Phase 2.
+
+- [ ] **Frame** (`frame.h`, `frame.c`)
+  - **What:** a `Frame` with a width, a height, and one `uint32_t` per pixel, plus `rgba`, `frame_clear`, `frame_draw_pixel`, and `frame_draw_vline`.
+  - **Work:** `rgba` packs four bytes into one pixel value, as `(a << 24) | (b << 16) | (g << 8) | r`. `frame_clear` fills every pixel with one color. `frame_draw_vline` fills one column between two rows, and leaves out the part that falls above or below the screen.
+  - **Why RGBA32:** it is the format `upng` produces and a format SDL can upload without conversion. The demo copies the frame to the screen with one call per frame.
+  - **Why pixels are stored row by row:** pixel `(x, y)` is at `y * width + x`, the same indexing as the map. Whether storing them column by column would be faster is a Phase 2 benchmark.
+  - **Why the line is cut off inside the engine:** a wall next to the player is taller than the screen, so every caller would otherwise repeat the same check.
+  - **Done when:** demo 1 draws.
+
+- [ ] **Demo 1 runs on the four modules above.** The demo is listed under Demos.
 
 ### Engine: Phase 2, Vector Camera
-- [ ] `vec2`: add, scale, dot, rotate
-- [ ] `camera`: vector `pos`, `dir`, `plane`, rotate once per frame
-- [ ] `raycast`: DDA `cast_ray()` on ray vectors, return `Hit`
-- [ ] `raycast`: vector intersection `cast_ray()` (same `Hit`)
-- [ ] Check vector output matches the angle version in demo 1
-- [ ] `texture`: load PNG, transpose to column-major, sample `texX` / `texY`
-- [ ] Benchmark: DDA vs intersection, row-major vs column-major
+
+The camera keeps its angle and gains two vectors computed from it. `dir` is the direction it faces. `plane` runs across the view, and its length against the length of `dir` sets the field of view. A ray's direction then needs no trigonometry: `ray_dir = dir + plane * cameraX`, where `cameraX` runs from -1 at the left edge of the screen to +1 at the right.
+
+- [ ] **`vec2`** (`vec2.h`): a pair of floats with add, scale by a number, rotate, `dot`, and `cross` (the 2D cross product, which gives a number). `add`, `scale`, and `rotate` serve the camera and the ray directions. `cross` has a confirmed caller: the sprite projection in demo 9 uses it three times. `dot` is used by Emre's sliding collision, and it can also give the corrected distance in `cast_ray_vec` as an alternative to the `cos` formula. Both are included on purpose. The engine offers them, and each demo or the game decides which to call.
+
+- [ ] **Camera, vector version** (`camera.h`, `camera.c`): add `dir` and `plane` to `Camera`. With the first option in Open Decision 6, both are recomputed whenever the angle changes. `dir` is `(cos angle, sin angle)`. `plane` is `dir` turned a quarter turn and scaled by `tan(fov / 2)`. This costs a few trig calls per turn and keeps the two vectors exact. With Lode's option, each turn rotates both vectors by a matrix, which lets small rounding errors build up.
+
+- [ ] **Raycast, DDA** (`raycast.h`, `raycast.c`): `cast_ray_dda`, which takes a position and a ray direction and returns the same `Hit`. It moves from cell to cell along the ray by always crossing whichever of the next vertical and the next horizontal grid line is nearer. The corrected distance is the distance to the next line minus the distance between lines, so no `cos` is needed. The setup is under Core Math.
+
+- [ ] **Raycast, vector intersection** (`raycast.h`, `raycast.c`): `cast_ray_vec`. It makes the same two searches as Phase 1, but each step comes from the ray direction's x and y instead of from `tan` of an angle. The corrected distance is still the straight-line distance times `cos` of the angle between the ray and `dir`. Compared against DDA, this version differs only in how it finds the wall, which makes the benchmark a fair test.
+
+- [ ] **Check that the two agree**: switch demo 1 between the Phase 1 and the Phase 2 raycaster and confirm that the picture doesn't change. A key that swaps between them while the demo runs is the simplest way to see it.
+
+- [ ] **Texture** (`texture.h`, `texture.c`): a `Texture` with a width, a height, and its pixels stored column by column. Copy `upng` from `raycasting-c/src/` into `engine/` to decode PNG files, and store each image so that one column is contiguous in memory. Wall drawing works down a column, so this reads memory in order. A pixel is sampled by its column (`texX`) and its row (`texY`).
+
+- [ ] **Benchmark**: time the rendering of demo 1's frame with each wall-finding method, and with the frame stored by row and by column. Use the same scene and average over many frames. The results settle Open Decisions 1 and 3.
 
 ### Demos
-- [ ] `1-basic`: walls, sky, floor, movement, point collision
-- [ ] `2-textures`: wall textures and y-side darkening
-- [ ] `3-texture-scaling-collision`: scaling, shading, fog, circle collision
-- [ ] `4-floor-casting`: textured floor by horizontal scanline
-- [ ] `5-panoramic-background`: skybox from edge rays, plus the angle-indexed comparison
-- [ ] `6-ceiling-casting`: textured ceiling
-- [ ] `7-vertical-motion`: pitch, jump, crouch, fly
-- [ ] `8-walls`: doors, push walls, diagonal walls, glass
-- [ ] `9-sprites`: sprites, 1D Z-buffer, inverse camera matrix (after phase 2)
+
+Each demo is a folder under `demos/` with its own `main.c`. Each one keeps everything the demo before it had and adds one technique, which the Demo Plan section describes. Engine code for a technique goes in `engine/`, not in the demo.
+
+- [ ] `1-basic`: the first demo on the engine. Its `main.c` opens an SDL window, updates a screen texture from the `Frame` every frame, and reads input. For every column it casts a ray and draws the wall as a solid vertical line, in one of two shades so that the two sides of a wall can be told apart. The area above the walls is a flat sky color and the area below is a flat floor color. **Done when:** a wall that is straight in the map looks straight on screen, and the player can move and turn without passing through walls.
+- [ ] `2-textures`: replace the solid wall colors with pixels from a PNG texture. **Done when:** the texture lines up across neighboring wall cells, and a wall seen at an angle doesn't stretch.
+- [ ] `3-texture-scaling-collision`: darken walls with distance until they fade into a fog color. Give the player a size for collision instead of a single point, following Open Decision 5. **Done when:** far walls fade out, and the player can't stand partly inside a wall.
+- [ ] `4-floor-casting`: draw the floor with a texture, one screen row at a time. **Done when:** the floor texture meets the bottom of every wall, and it gets finer with distance.
+- [ ] `5-panoramic-background`: draw the sky from a wide texture. **Done when:** the sky moves when the player turns and stays still when the player walks.
+- [ ] `6-ceiling-casting`: draw the ceiling with a texture, the same way as the floor. **Done when:** the ceiling texture meets the top of every wall.
+- [ ] `7-vertical-motion`: add looking up and down, jumping, crouching, and flying. **Done when:** looking up and down moves the horizon, jumping and crouching raise and lower the viewpoint, and flying lets the player change height.
+- [ ] `8-walls`: add doors, push walls, diagonal walls, and glass to the engine and show them in one map. Doors and push walls update on a fixed clock, not once per frame. **Done when:** all four can be seen working.
+- [ ] `9-sprites`: add sprites to the engine, with a per-column depth check against the walls. **Done when:** sprites are hidden behind walls, overlap in the right order, and shrink with distance.
 
 ### Game (`1897/`)
-- [ ] Start after demo 9
-- [ ] Minimap, lighting, and other Emre-style features, one at a time
+
+- [ ] **Start after demo 9**, on the engine as it stands then.
+- [ ] **Add features one at a time, in the same way as the demos:** minimap, lighting, then the remaining features from Emre's engine.
