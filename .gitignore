@@ -217,3 +217,5 @@ dkms.conf
 
 # Raycasting C build output
 raycasting-c/raycast
+
+design-and-todo.md
