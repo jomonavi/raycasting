@@ -1,0 +1,15 @@
+#ifndef CAMERA_H
+#define CAMERA_H
+
+#include "map.h"
+
+typedef struct {
+    float x, y;
+    float angle;
+    float fov;
+} Camera;
+
+void camera_rotate(Camera *cam, float delta_angle);
+void camera_move(Camera *cam, const Map *map, float forward_step, float strafe_step);
+
+#endif

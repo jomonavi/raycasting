@@ -1,7 +1,7 @@
 #ifndef MAP_H
 #define MAP_H
+
 #include <stdbool.h>
-#include <math.h>
 
 #define MAP_OUT_OF_BOUNDS (-1)   // map_get() returns this for any cell outside the map
 

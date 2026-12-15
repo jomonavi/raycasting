@@ -1,5 +1,5 @@
-#include <stdbool.h>
 #include <math.h>
+
 #include "map.h"
 
 int map_get(const Map *map, int x, int y) {
