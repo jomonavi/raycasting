@@ -54,6 +54,7 @@ int main(void) {
         .angle = 0.0f,
         .fov = FOV
     };
+    camera_update_vectors(&camera);
     Frame frame = {
         .width = SCREEN_WIDTH,
         .height = SCREEN_HEIGHT,
@@ -93,6 +94,9 @@ int main(void) {
         camera_rotate(&camera, turn_input * TURN_SPEED * delta_time);
 
         for (int col = 0; col < frame.width; col ++) {
+            float screen_x_coord_for_col = 2.0f * col / frame.width - 1.0f;
+            // Vec2 ray_dir = vec2_add(camera.dir, vec2_scale(camera.plane, screen_x_coord_for_col));
+            // Hit hit = cast_ray_dda(&map, camera.x, camera.y, ray_dir);
             Hit hit = cast_ray_angle(&map, &camera, col, frame.width);
             float wall_height = projection_dist / hit.perp_dist;
             int center_y = frame.height / 2;

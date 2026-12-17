@@ -1,9 +1,13 @@
 #include <math.h>
 
 #include "camera.h"
+#include "vec2.h"
 
 void camera_rotate(Camera *cam, float delta_angle) {
-    cam->angle += delta_angle;
+    if (delta_angle != 0.0f) {
+        cam->angle += delta_angle;
+        camera_update_vectors(cam);
+    }
 }
 
 void camera_move(Camera *cam, const Map *map, float forward_step, float strafe_step) {
@@ -20,4 +24,16 @@ void camera_move(Camera *cam, const Map *map, float forward_step, float strafe_s
         cam->x = new_cam_x;
         cam->y = new_cam_y;
     }
+}
+
+void camera_update_vectors(Camera *cam) {
+    float half_fov_scale = tanf(cam->fov * 0.5f);
+    cam->dir  = (Vec2){cosf(cam->angle), sinf(cam->angle)};
+    // cam-> plane is perpendicular to dir, so we can just use the math trick
+    // of flipping their Xs and Ys. 
+    // it is equivalent to:
+    // cam->plane = vec2_scale(vec2_rotate(cam->dir, pi/2), tanf(cam->fov * 0.5f))
+    cam->plane = (Vec2){ 
+        (-cam->dir.y * half_fov_scale),
+        (cam->dir.x * half_fov_scale) };
 }

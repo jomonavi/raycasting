@@ -5,6 +5,7 @@
 
 #include "map.h"
 #include "camera.h"
+#include "vec2.h"
 
 #define PI 3.14159265
 #define TWO_PI 6.28318530
@@ -19,6 +20,8 @@ typedef struct {
 } Hit;
 
 Hit cast_ray_angle(const Map *map, const Camera *cam, int col, int screen_width);
+Hit cast_ray_dda(const Map *map, float pos_x, float pos_y, Vec2 ray_dir);
+Hit cast_ray_vec(const Map *map, float pos_x, float pos_y, Vec2 ray_dir, Vec2 dir);
 float distance_between_points(float x1, float y1, float x2, float y2);
 float normalize_angle(float angle);
 bool is_ray_facing_down(float angle);
