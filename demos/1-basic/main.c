@@ -44,6 +44,7 @@ static const int MAP_CELLS[MAP_WIDTH * MAP_HEIGHT] = {
 static bool initialize_window(Frame *frame);
 static void destroy_window(void);
 static void process_input(void);
+static float update(Uint32 *last_ticks);
 
 int main(void) {
     Map map = { MAP_WIDTH, MAP_HEIGHT, MAP_CELLS };
@@ -66,12 +67,31 @@ int main(void) {
 
     const float projection_dist = (SCREEN_WIDTH * 0.5f) / tanf(camera.fov * 0.5f);
 
-    Uint32 last_ticks = SDL_GetTicks();
     running = initialize_window(&frame);
+    Uint32 last_ticks = SDL_GetTicks();
 
     while (running) {
-        process_input();
+        float delta_time = update(&last_ticks);
         
+        process_input();
+
+        const Uint8 *keys = SDL_GetKeyboardState(NULL);
+
+        float forward_input =
+            (keys[SDL_SCANCODE_W] ? 1.0f : 0.0f) -
+            (keys[SDL_SCANCODE_S] ? 1.0f : 0.0f);
+        float strafe_input =
+            (keys[SDL_SCANCODE_D] ? 1.0f : 0.0f) -
+            (keys[SDL_SCANCODE_A] ? 1.0f : 0.0f);
+        float turn_input =
+            (keys[SDL_SCANCODE_RIGHT] ? 1.0f : 0.0f) -
+            (keys[SDL_SCANCODE_LEFT] ? 1.0f : 0.0f);
+
+        camera_move(&camera, &map,
+                    forward_input * MOVE_SPEED * delta_time,
+                    strafe_input * MOVE_SPEED * delta_time);
+        camera_rotate(&camera, turn_input * TURN_SPEED * delta_time);
+
         for (int col = 0; col < frame.width; col ++) {
             Hit hit = cast_ray_angle(&map, &camera, col, frame.width);
             float wall_height = projection_dist / hit.perp_dist;
@@ -164,4 +184,14 @@ static void process_input(void) {
             }
         }
     }
+}
+
+static float update(Uint32 *last_ticks) {
+    Uint32 now = SDL_GetTicks();
+    float delta_time = (now - *last_ticks) / 1000.f;
+    *last_ticks = now;
+
+    delta_time = delta_time > MAX_DELTA_TIME ? MAX_DELTA_TIME : delta_time;
+
+    return delta_time;
 }
