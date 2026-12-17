@@ -1,0 +1,2 @@
+CompileFlags:
+  Add: [-std=c99, -Wall, -D_THREAD_SAFE, -isysroot, /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk, -I/opt/homebrew/include/SDL2, -I/opt/homebrew/include, -I/Users/jovichokor/dev/pikuma/raycasting/engine]

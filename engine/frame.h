@@ -1,0 +1,19 @@
+#ifndef FRAME_H
+#define FRAME_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+typedef uint32_t color_t;
+typedef struct {
+    int width, height;
+    color_t *pixels;
+} Frame;
+
+color_t rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+void frame_clear(Frame *frame, color_t color);
+void frame_draw_pixel(Frame *frame, int x, int y, color_t color);
+void frame_fill_column(Frame *frame, int x, int y0, int y1, color_t color);
+bool frame_fits_screen(Frame *frame, int x, int y);
+
+#endif

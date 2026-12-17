@@ -7,9 +7,9 @@
 Hit cast_ray_angle(const Map *map, const Camera *cam, int col, int screen_width) {
     float x_intercept, y_intercept;
     float x_step, y_step;
-    int hor_cell_x, hor_cell_y, ver_cell_x, ver_cell_y;
     Hit hit;
 
+    int hor_cell_x = 0, hor_cell_y = 0, ver_cell_x = 0, ver_cell_y = 0;
     float cam_angle = normalize_angle(cam->angle);
     float projection_dist = (screen_width * 0.5f) / tanf(cam->fov * 0.5f);
     float ray_angle = normalize_angle(
