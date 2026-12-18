@@ -1,4 +1,3 @@
-#include <SDL.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -7,6 +6,7 @@
 #include "camera.h"
 #include "frame.h"
 #include "map.h"
+#include "platform.h"
 #include "raycast.h"
 
 #define SCREEN_WIDTH  640
@@ -18,14 +18,9 @@
 
 #define MOVE_SPEED      3.0f    /* map cells per second */
 #define TURN_SPEED      2.0f    /* radians per second */
-#define MAX_DELTA_TIME  0.05f   /* clamp dt after a stall */
 #define FOV             (60.0f * (PI / 180.0f))
 enum RaycastMode { RAYCAST_ANGLE, RAYCAST_DDA, RAYCAST_VEC };
 
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
-static SDL_Texture *texture = NULL;
-static bool running = false;
 static int raycasting_mode = RAYCAST_DDA;
 static color_t frame_pixels[SCREEN_WIDTH * SCREEN_HEIGHT];
 static const int MAP_CELLS[MAP_WIDTH * MAP_HEIGHT] = {
@@ -43,10 +38,6 @@ static const int MAP_CELLS[MAP_WIDTH * MAP_HEIGHT] = {
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 };
 
-static bool initialize_window(Frame *frame);
-static void destroy_window(void);
-static void process_input(void);
-static float update(Uint32 *last_ticks);
 static bool hits_match(Hit a, Hit b);
 static void verify_raycasters(const Map *map, const Camera *cam, const Frame *frame);
 
@@ -74,25 +65,30 @@ int main(void) {
 
     const float projection_dist = (SCREEN_WIDTH * 0.5f) / tanf(camera.fov * 0.5f);
 
-    running = initialize_window(&frame);
-    Uint32 last_ticks = SDL_GetTicks();
+    if (!platform_init(WINDOW_TITLE, SCREEN_WIDTH, SCREEN_HEIGHT)) {
+        return EXIT_FAILURE;
+    }
 
-    while (running) {
-        float delta_time = update(&last_ticks);
-        
-        process_input();
+    while (!platform_should_quit()) {
+        platform_poll_events();
+        float delta_time = platform_delta_time();
 
-        const Uint8 *keys = SDL_GetKeyboardState(NULL);
+        if (platform_key_pressed(SDL_SCANCODE_T)) {
+            raycasting_mode = (raycasting_mode + 1) % 3;
+            const char *name = raycasting_mode == RAYCAST_ANGLE ? "angle" :
+                               raycasting_mode == RAYCAST_DDA ? "dda" : "vec";
+            fprintf(stderr, "Raycast mode: %s\n", name);
+        }
 
         float forward_input =
-            (keys[SDL_SCANCODE_W] ? 1.0f : 0.0f) -
-            (keys[SDL_SCANCODE_S] ? 1.0f : 0.0f);
+            (platform_key_down(SDL_SCANCODE_W) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_S) ? 1.0f : 0.0f);
         float strafe_input =
-            (keys[SDL_SCANCODE_D] ? 1.0f : 0.0f) -
-            (keys[SDL_SCANCODE_A] ? 1.0f : 0.0f);
+            (platform_key_down(SDL_SCANCODE_D) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_A) ? 1.0f : 0.0f);
         float turn_input =
-            (keys[SDL_SCANCODE_RIGHT] ? 1.0f : 0.0f) -
-            (keys[SDL_SCANCODE_LEFT] ? 1.0f : 0.0f);
+            (platform_key_down(SDL_SCANCODE_RIGHT) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_LEFT) ? 1.0f : 0.0f);
 
         camera_move(&camera, &map,
                     forward_input * MOVE_SPEED * delta_time,
@@ -127,91 +123,12 @@ int main(void) {
             frame_fill_column(&frame, col, wall_bottom, frame.height, floor_color);
         }
 
-        SDL_UpdateTexture(texture, 
-                          NULL, 
-                          frame.pixels, 
-                          (frame.width * (int)sizeof(color_t)));
-        SDL_RenderCopy(renderer, texture, NULL, NULL);
-        SDL_RenderPresent(renderer);
-
+        platform_present(&frame);
     }
 
-    destroy_window();
+    platform_shutdown();
 
     return EXIT_SUCCESS;
-}
-
-static bool initialize_window(Frame *frame) {
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-        fprintf(stderr, "Error initializing SDL.\n");
-        return false;
-    }
-
-    window = SDL_CreateWindow(
-        WINDOW_TITLE,
-        SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
-        frame->width,
-        frame->height,
-        SDL_WINDOW_RESIZABLE
-    );
-    if (!window) {
-        fprintf(stderr, "Error creating SDL Window.\n");
-        return false;
-    }
-
-    renderer = SDL_CreateRenderer(window, -1, 0);
-    if (!renderer) {
-        fprintf(stderr, "Error creating SDL Renderer.\n");
-        return false;
-    }
-
-    texture = SDL_CreateTexture(renderer,
-                                SDL_PIXELFORMAT_RGBA32,
-                                SDL_TEXTUREACCESS_STREAMING,
-                                frame->width,
-                                frame->height);
-    if (!texture) {
-        fprintf(stderr, "Error creating SDL Texture.\n");
-        return false;
-    }
-
-    return true;
-}
-
-static void destroy_window(void) {
-    // free(frame->pixels);
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-}
-
-static void process_input(void) {
-    SDL_Event event;
-
-    while (SDL_PollEvent(&event)) {
-        switch(event.type) {
-            case SDL_QUIT: {
-                running = false;
-                break;
-            }
-            case SDL_KEYDOWN: {
-                if (event.key.keysym.sym == SDLK_ESCAPE)
-                    running = false;
-                if (event.key.keysym.sym == SDLK_t && !event.key.repeat) {
-                    raycasting_mode = (raycasting_mode + 1) % 3;
-                    const char *name = raycasting_mode == RAYCAST_ANGLE ? "angle" :
-                                       raycasting_mode == RAYCAST_DDA ? "dda" : "vec";
-                    fprintf(stderr, "Raycast mode: %s\n", name);
-                }
-                break;
-            }
-            case SDL_KEYUP: {
-                break;
-            }
-        }
-    }
 }
 
 static bool hits_match(Hit a, Hit b) {
@@ -249,14 +166,4 @@ static void verify_raycasters(const Map *map, const Camera *cam, const Frame *fr
 
     fprintf(stderr, "Raycast check: %d columns, %d mismatches\n",
             frame->width, mismatches);
-}
-
-static float update(Uint32 *last_ticks) {
-    Uint32 now = SDL_GetTicks();
-    float delta_time = (now - *last_ticks) / 1000.f;
-    *last_ticks = now;
-
-    delta_time = delta_time > MAX_DELTA_TIME ? MAX_DELTA_TIME : delta_time;
-
-    return delta_time;
 }
