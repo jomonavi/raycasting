@@ -7,7 +7,7 @@ PLATFORM = $(wildcard ../platform/*.c)
 all: $(DEMOS)
 
 $(DEMOS):
-	gcc -Wall -std=c99 -I../engine -I../platform $(ENGINE) $(PLATFORM) $(wildcard $@/*.c) $(shell sdl2-config --cflags --libs) -o $@/$@;
+	gcc -Wall -std=c99 -I../engine -I../platform -I../assets/maps $(ENGINE) $(PLATFORM) $(wildcard $@/*.c) $(shell sdl2-config --cflags --libs) -o $@/$@;
 
 clean:
 	rm -f $(foreach d,$(DEMOS),$(d)/$(d));

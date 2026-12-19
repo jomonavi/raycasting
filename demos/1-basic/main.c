@@ -98,8 +98,6 @@ int main(void) {
         for (int col = 0; col < frame.width; col ++) {
             float screen_x_coord_for_col = 2.0f * col / frame.width - 1.0f;
             Vec2 ray_dir = vec2_add(camera.dir, vec2_scale(camera.plane, screen_x_coord_for_col));
-            // Hit hit = cast_ray_dda(&map, camera.x, camera.y, ray_dir);
-            // Hit hit = cast_ray_angle(&map, &camera, col, frame.width);
             Hit hit;
             switch (raycasting_mode) {
                 case RAYCAST_ANGLE:

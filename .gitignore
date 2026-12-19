@@ -218,4 +218,16 @@ dkms.conf
 # Raycasting C build output
 raycasting-c/raycast
 
+# art and executables
+1897/art/references/
+demos/1-basic/1-basic
+demos/2-textures/2-textures
+demos/3-texture-scaling-collision/3-texture-scaling-collision
+demos/4-floor-casting/4-floor-casting
+demos/5-panoramic-background/5-panoramic-background
+demos/6-ceiling-casting/6-ceiling-casting
+demos/7-vertical-motion/7-vertical-motion
+demos/8-walls/8-walls
+demos/9-sprites/9-sprites
+
 design-and-todo.md

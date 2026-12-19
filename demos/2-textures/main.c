@@ -1,0 +1,142 @@
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "frame.h"
+#include "map.h"
+#include "platform.h"
+#include "raycast.h"
+#include "city_1897.h"
+#include "texture.h"
+#include "vec2.h"
+
+#define SCREEN_WIDTH  1280
+#define SCREEN_HEIGHT 800
+#define WINDOW_TITLE  "Raycasting - Demo 2: Textures"
+
+#define MOVE_SPEED    3.0F /* MAP CELLS PER SECOND */
+#define TURN_SPEED    2.0f /* RADIANS PER SECOND */
+#define FOV           (60.0f * (PI / 180.0f))
+
+static color_t frame_pixels[SCREEN_WIDTH * SCREEN_HEIGHT];
+static Texture wall_textures[9];
+static const char *TEXTURE_FILES[9] = {
+    "laterite_wall.png", "laterite_fluted.png", "palace_relief.png",
+    "palace_banded.png", "courtyard_earth.png", "thatch_roof.png",
+    "carved_wood.png", "woven_mat.png", "brass_accent.png"
+};
+
+int main(void) {
+    Map map = { MAP_WIDTH, MAP_HEIGHT, MAP_CELLS };
+    Camera camera = {
+        .x     = MAP_SPAWN_X,
+        .y     = MAP_SPAWN_Y,
+        .angle = MAP_SPAWN_ANGLE,
+        .fov   = FOV
+    };
+    Frame frame = {
+        .width  = SCREEN_WIDTH,
+        .height = SCREEN_HEIGHT,
+        .pixels = frame_pixels
+    };
+
+    camera_update_vectors(&camera);
+
+    const color_t sky_color       = rgba(96, 144, 200, 255);
+    const color_t floor_color     = rgba(70, 70, 70, 255);
+
+    const float projection_dist = (SCREEN_WIDTH * 0.5f) / tanf(camera.fov * 0.5f);
+
+    if (!platform_init(WINDOW_TITLE, SCREEN_WIDTH, SCREEN_HEIGHT)) {
+        return EXIT_FAILURE;
+    }
+
+    for (int i = 0; i < 9; i ++) {
+        char path[256];
+
+        snprintf(path, sizeof(path), "../assets/textures/%s", TEXTURE_FILES[i]);
+
+        if (!(texture_load(&wall_textures[i], path))) {
+            for (int j = 0; j < i; j ++) {
+                texture_free(&wall_textures[j]);
+            }
+            platform_shutdown();
+            return EXIT_FAILURE;
+        }
+    }
+
+    while (!platform_should_quit()) {
+        platform_poll_events();
+
+        float delta_time = platform_delta_time();
+        float forward_input =
+            (platform_key_down(SDL_SCANCODE_W) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_S) ? 1.0f : 0.0f);
+        float strafe_input =
+            (platform_key_down(SDL_SCANCODE_D) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_A) ? 1.0f : 0.0f);
+        float turn_input =
+            (platform_key_down(SDL_SCANCODE_RIGHT) ? 1.0f : 0.0f) -
+            (platform_key_down(SDL_SCANCODE_LEFT) ? 1.0f : 0.0f);
+
+        camera_move(&camera, &map,
+                    forward_input * MOVE_SPEED * delta_time,
+                    strafe_input * MOVE_SPEED * delta_time);
+        camera_rotate(&camera, turn_input * TURN_SPEED * delta_time);
+
+        for (int col = 0; col < frame.width; col ++) {
+            float screen_x_cord_for_col = 2.0f * col / frame.width - 1.0f;
+            Vec2 ray_dir = vec2_add(camera.dir, vec2_scale(camera.plane, screen_x_cord_for_col));
+            Hit hit = cast_ray_dda(&map, camera.x, camera.y, ray_dir);
+
+            float wall_height = projection_dist / hit.perp_dist;
+            int center_y = frame.height / 2;
+            int wall_top = (int)(center_y - (wall_height / 2.0f));
+            int wall_bottom = (int)(center_y + (wall_height / 2.0f));
+            // color_t wall_color = (hit.side == 0) ? wall_side_0 : wall_side_1;
+
+            // Texture Painting 
+            Texture *texture = &wall_textures[hit.wall_id - 1];
+            int start = wall_top < 0 ? 0 : wall_top;
+            int end = wall_bottom > frame.height ? frame.height : wall_bottom;
+            if (start < end) {
+                int tex_x = (int)(hit.wall_x * texture->width);
+                if (tex_x < 0) tex_x = 0;
+                if (tex_x >= texture->width) tex_x = texture->width - 1;
+
+                if (hit.side == 0 && ray_dir.x > 0.0f) {
+                    tex_x = texture->width - tex_x - 1;
+                }
+                if (hit.side == 1 && ray_dir.y < 0.0f)  {
+                    tex_x = texture->width - tex_x - 1;
+                }
+
+                float tex_step = (float)texture->height / wall_height;
+                float tex_pos = ((float)start - center_y + wall_height / 2.0f) * tex_step;
+
+                for (int y = start; y < end; y++) {
+                    int tex_y = (int)tex_pos;
+                    if (tex_y < 0) tex_y = 0;
+                    if (tex_y >= texture->height) tex_y = texture->height - 1;
+
+                    color_t color = texture->pixels[tex_x * texture->height + tex_y];
+                    if (hit.side == 1) color = texture_shade(color, 0.7f);
+                    
+                    frame_draw_pixel(&frame, col, y, color);
+
+                    tex_pos += tex_step;
+                }
+            }
+
+            frame_fill_column(&frame, col, 0, wall_top, sky_color);
+            frame_fill_column(&frame, col, wall_bottom, frame.height, floor_color);  
+        }
+
+        platform_present(&frame);
+    }
+
+    texture_free_loop(wall_textures, 9);
+    platform_shutdown();
+
+    return EXIT_SUCCESS;
+}

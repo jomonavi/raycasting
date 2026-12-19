@@ -45,3 +45,20 @@ void texture_free(Texture *texture) {
     free(texture->pixels);
     texture->pixels = NULL;
 }
+
+void texture_free_loop(Texture *wall_textures, int count) {
+    for (int i = 0; i < count; i ++) {
+        texture_free(&wall_textures[i]);
+    }
+}
+
+color_t texture_shade(color_t c, float factor) {
+    uint32_t r = (c >> 0) & 0xFF;
+    uint32_t g = (c >> 8) & 0xFF;
+    uint32_t b = (c >> 16) & 0xFF;
+    uint32_t a = (c >> 24) & 0xFF;
+    return ((color_t)(uint32_t)(r * factor)) |
+           ((color_t)(uint32_t)(g * factor) << 8) |
+           ((color_t)(uint32_t)(b * factor) << 16) |
+           ((color_t)a << 24);
+}
