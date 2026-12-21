@@ -8,6 +8,7 @@ typedef struct {
     float x, y;
     float angle;
     float fov;
+    float radius;
     Vec2 dir;
     Vec2 plane;
 } Camera;

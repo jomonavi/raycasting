@@ -11,6 +11,7 @@ typedef struct {
 } Frame;
 
 color_t rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+color_t color_lerp(color_t a, color_t b, float t);
 void frame_clear(Frame *frame, color_t color);
 void frame_draw_pixel(Frame *frame, int x, int y, color_t color);
 void frame_fill_column(Frame *frame, int x, int y0, int y1, color_t color);

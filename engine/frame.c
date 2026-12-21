@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include "frame.h"
 
 void frame_draw_pixel(Frame *frame, int x, int y, color_t color) {
@@ -33,4 +35,28 @@ void frame_fill_column(Frame *frame, int x, int y0, int y1, color_t color) {
 bool frame_fits_screen(Frame *frame, int x, int y) {
     return x >= 0 && x < frame->width && 
            y >= 0 && y < frame->height;
+}
+
+// linear interpoloation formula to blend 2 colors (fog effect)
+color_t color_lerp(color_t a, color_t b, float t) {
+    uint8_t a_r = (a >> 0) & 0xFF;
+    uint8_t a_g = (a >> 8) & 0xFF;
+    uint8_t a_b = (a >> 16) & 0xFF;
+    uint8_t a_a = (a >> 24) & 0xFF;
+
+    uint8_t b_r = (b >> 0) & 0xFF;
+    uint8_t b_g = (b >> 8) & 0xFF;
+    uint8_t b_b = (b >> 16) & 0xFF;
+    uint8_t b_a = (b >> 24) & 0xFF;
+
+    float _r = a_r + (b_r - a_r) * t;
+    float _g = a_g + (b_g - a_g) * t;
+    float _b = a_b + (b_b - a_b) * t;
+    float _a = a_a + (b_a - a_a) * t;
+    _r = fmax(0, fmin(_r, 255));
+    _g = fmax(0, fmin(_g, 255));
+    _b = fmax(0, fmin(_b, 255));
+    _a = fmax(0, fmin(_a, 255));
+
+    return rgba(_r, _g, _b, _a);
 }
