@@ -40,6 +40,9 @@ static const char *TEXTURE_FILES[9] = {
     "carved_wood.png", "woven_mat.png", "brass_accent.png"
 };
 static bool show_minimap = true;
+static void render_floor(Frame *frame, const Camera *camera,
+                         const Texture *floor_tex, float projection_dist,
+                         color_t fog_color);
 
 int main(void) {
     Map map = { MAP_WIDTH, MAP_HEIGHT, MAP_CELLS };
@@ -59,7 +62,7 @@ int main(void) {
     camera_update_vectors(&camera);
 
     const color_t sky_color   = rgba(96, 144, 200, 255);
-    const color_t floor_color = rgba(70, 70, 70, 255);
+    // const color_t floor_color = rgba(70, 70, 70, 255);
     const color_t fog_color   = rgba(96, 144, 200, 255);
     const MinimapStyle minimap_style = {
         .cell_size = 4,
@@ -110,6 +113,9 @@ int main(void) {
                     strafe_input *MOVE_SPEED * delta_time);
         camera_rotate(&camera, turn_input * TURN_SPEED * delta_time);
 
+        frame_clear(&frame, sky_color);
+        render_floor(&frame, &camera, &wall_textures[4], projection_dist, fog_color);
+
         for (int col = 0; col < frame.width; col ++) {
             float screen_x_cord_for_col = 2.0f * col / frame.width - 1.0f;
             Vec2 ray_dir = vec2_add(camera.dir, vec2_scale(camera.plane, screen_x_cord_for_col));
@@ -127,7 +133,7 @@ int main(void) {
             if (start < end) {
                 int tex_x = (int)(hit.wall_x * texture->width);
                 if (tex_x < 0) tex_x = 0;
-                if (tex_x >= texture->width) tex_x = texture->width;
+                if (tex_x >= texture->width) tex_x = texture->width - 1;
 
                 if (hit.side == 0 && ray_dir.x > 0.0f) {
                     tex_x = texture->width - tex_x - 1;
@@ -158,8 +164,8 @@ int main(void) {
                 }
             }
 
-            frame_fill_column(&frame, col, 0, wall_top, sky_color);
-            frame_fill_column(&frame, col, wall_bottom, frame.height, floor_color);         
+            // frame_fill_column(&frame, col, 0, wall_top, sky_color);
+            // frame_fill_column(&frame, col, wall_bottom, frame.height, floor_color);         
         }
 
         if (show_minimap) {
@@ -170,4 +176,48 @@ int main(void) {
     }
 
     return EXIT_SUCCESS;
+}
+
+static void render_floor(Frame *frame, const Camera *camera,
+                         const Texture *floor_tex, float projection_dist,
+                         color_t fog_color) {
+    int center_y = frame->height / 2;
+    float pos_z = 0.5f * projection_dist;
+    Vec2 left  = { camera->dir.x - camera->plane.x,
+                   camera->dir.y - camera->plane.y };
+    Vec2 right = { camera->dir.x + camera->plane.x,
+                   camera->dir.y + camera->plane.y };
+
+    for (int y = center_y + 1; y < frame->height; y ++) {
+        int p = y - center_y;
+        float row_distance = pos_z / p;
+        float fog_t = fminf(1.0f, row_distance / FOG_CONSTANT);
+        float step_x = row_distance * (right.x - left.x) / frame->width;
+        float step_y = row_distance * (right.y - left.y) / frame->width;
+        float world_x = camera->x + row_distance * left.x;
+        float world_y = camera->y + row_distance * left.y;
+
+        for (int x = 0; x < frame->width; x ++) {
+            int cell_x = (int)floorf(world_x);
+            int cell_y = (int)floorf(world_y);
+            float fx = world_x - cell_x; 
+            float fy = world_y - cell_y;
+            int tex_x = (int)(fx * floor_tex->width);
+            int tex_y = (int)(fy * floor_tex->height);
+            
+            if (tex_x < 0) tex_x = 0;
+            if (tex_x >= frame->width) tex_x = frame->width - 1;
+
+            if (tex_y < 0) tex_y = 0;
+            if (tex_y >= frame->height) tex_y = frame->height - 1;
+
+            color_t color = floor_tex->pixels[tex_x * floor_tex->height + tex_y];
+            color = color_lerp(color, fog_color, fog_t);
+
+            frame_draw_pixel(frame, x, y, color);
+
+            world_x += step_x;
+            world_y += step_y;
+        }
+    }
 }

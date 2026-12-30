@@ -42,7 +42,7 @@ void frame_fill_row(Frame *frame, int y, int x0, int x1, color_t color) {
     if (end > frame->width) end = frame->width;
     if (start >= end) return;
 
-    for (int x = 0; x < end; x ++) {
+    for (int x = start; x < end; x ++) {
         frame_draw_pixel(frame, x, y, color);
     }
 }
