@@ -32,6 +32,21 @@ void frame_fill_column(Frame *frame, int x, int y0, int y1, color_t color) {
     }
 }
 
+void frame_fill_row(Frame *frame, int y, int x0, int x1, color_t color) {
+    if (y < 0 || y >= frame->height) return;
+
+    int start = x0 < x1 ? x0 : x1;
+    int end   = x0 < x1 ? x1 : x0;
+
+    if (start < 0) start = 0;
+    if (end > frame->width) end = frame->width;
+    if (start >= end) return;
+
+    for (int x = 0; x < end; x ++) {
+        frame_draw_pixel(frame, x, y, color);
+    }
+}
+
 bool frame_fits_screen(Frame *frame, int x, int y) {
     return x >= 0 && x < frame->width && 
            y >= 0 && y < frame->height;
